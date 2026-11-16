@@ -812,6 +812,13 @@
           height: window.innerHeight,
           windowWidth: window.innerWidth,
           windowHeight: window.innerHeight,
+          // Perf: leave the (already hidden) media out of the clone entirely.
+          // Hiding alone isn't enough — html2canvas still clones each iframe /
+          // video, so the clone document re-loads embeds like a Vimeo background
+          // player and waits on them (measured ~2x slower on a page with one
+          // Vimeo iframe in Chrome; worse in Safari). The placeholders inserted
+          // above are what show in the screenshot.
+          ignoreElements: (el) => el.tagName === "IFRAME" || el.tagName === "VIDEO",
           onclone: (clonedDoc) => {
             const fontStyle = clonedDoc.createElement("style");
             fontStyle.textContent = "* { font-display: block !important; }";
