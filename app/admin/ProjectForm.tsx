@@ -48,7 +48,7 @@ export default function ProjectForm({
         type="text"
         value={url}
         onChange={(e) => setUrl(e.target.value)}
-        placeholder="URLs (comma-separated, e.g. staging.example.com, localhost:3000)"
+        placeholder="URLs (comma-separated, e.g. staging.example.com, *.preview.example.com, localhost:3000)"
         className="w-full px-4 py-2 border border-gray-300 rounded-lg"
       />
       <button

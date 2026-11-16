@@ -1,6 +1,7 @@
 import { withClient, generateToken } from './pool';
 import { generateRefPrefix, dedupeRefPrefix } from './refs';
 import { Project, TokenContext } from './types';
+import { bestOriginMatch } from '../origin-match';
 
 // Resolve a token to its context — checks project tokens first, then client tokens.
 // Project tokens scope access to a single project; client tokens grant access to all projects.
@@ -47,29 +48,12 @@ export async function getProjectByToken(token: string): Promise<Project | null> 
 
 // Get project by matching origin URL.
 // The url column can hold multiple comma-separated URLs (e.g. "https://staging.example.com, http://localhost:3000").
-// Each entry is matched against the origin.
+// Each entry is matched against the origin; supports *.example.com wildcards (see lib/origin-match.ts).
 export async function getProjectByOrigin(clientId: number, origin: string): Promise<Project | null> {
   return withClient(async (dbClient) => {
-    const projects = await dbClient.query(`SELECT * FROM projects WHERE client_id = $1`, [clientId]);
-    const originClean = origin.replace(/\/$/, '').toLowerCase();
-    const originNaked = originClean.replace(/^https?:\/\//, '');
-
-    for (const project of projects.rows) {
-      const urls = (project.url || '').split(',').map((u: string) => u.trim().replace(/\/$/, '').toLowerCase());
-      for (const url of urls) {
-        const urlNaked = url.replace(/^https?:\/\//, '');
-        // Prefix matches require a '/' boundary so example.com never matches example.com.evil.io
-        if (
-          url === originClean ||
-          urlNaked === originNaked ||
-          originClean.startsWith(url + '/') ||
-          url.startsWith(originClean + '/')
-        ) {
-          return project;
-        }
-      }
-    }
-    return null;
+    // ORDER BY id so equal-specificity ties resolve the same way every time
+    const projects = await dbClient.query(`SELECT * FROM projects WHERE client_id = $1 ORDER BY id`, [clientId]);
+    return bestOriginMatch<Project>(projects.rows, origin);
   });
 }
 

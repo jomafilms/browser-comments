@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { deleteProject, updateProject, getProjectById, isRefPrefixTaken, REF_PREFIX_RE } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
+import { normalizeUrlList } from '@/lib/origin-match';
 
 export async function PATCH(
   request: NextRequest,
@@ -23,19 +24,11 @@ export async function PATCH(
       updates.name = body.name.trim();
     }
     if (typeof body.url === 'string') {
-      // Match the create-form normalization: trim, prefix https:// if missing, strip trailing slash
-      updates.url = body.url
-        .split(',')
-        .map((u: string) => {
-          const trimmed = u.trim().replace(/\/$/, '');
-          if (!trimmed) return '';
-          if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-            return 'https://' + trimmed;
-          }
-          return trimmed;
-        })
-        .filter((u: string) => u.length > 0)
-        .join(', ');
+      const normalized = normalizeUrlList(body.url);
+      if ('error' in normalized) {
+        return NextResponse.json({ error: normalized.error }, { status: 400 });
+      }
+      updates.url = normalized.url;
     }
 
     // Ticket ref prefix (e.g. "LWF" in LWF-12) — unique within the client

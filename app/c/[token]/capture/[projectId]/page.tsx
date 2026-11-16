@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AnnotationCanvas, { TextAnnotation } from '@/components/AnnotationCanvas';
+import { firstLoadableUrl } from '@/lib/origin-match';
 
 interface Project {
   id: number;
@@ -66,7 +67,7 @@ export default function CaptureCanvas() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          url: project.url,
+          url: firstLoadableUrl(project.url),
           // pageSection is auto-extracted from URL path
           imageData,
           textAnnotations,
@@ -140,7 +141,7 @@ export default function CaptureCanvas() {
       <AnnotationCanvas
         onSave={handleSave}
         onViewComments={handleViewComments}
-        iframeUrl={project.url}
+        iframeUrl={firstLoadableUrl(project.url)}
       />
     </div>
   );

@@ -8,17 +8,6 @@ import ProjectForm from './ProjectForm';
 import AccessKeys from './AccessKeys';
 import { portalLink, projectPortalLink } from './links';
 
-const normalizeUrls = (raw: string) =>
-  raw
-    .split(',')
-    .map((u) => {
-      const trimmed = u.trim();
-      if (!trimmed) return '';
-      return /^https?:\/\//.test(trimmed) ? trimmed : 'https://' + trimmed;
-    })
-    .filter(Boolean)
-    .join(', ');
-
 type Expander = 'access' | 'branding' | 'notifications' | null;
 
 // One client, with its projects nested inside and all credentials behind a
@@ -48,12 +37,16 @@ export default function ClientCard({
       const response = await fetch('/api/projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId, name, url: normalizeUrls(url) }),
+        // URL list is normalized + validated server-side (lib/origin-match.ts)
+        body: JSON.stringify({ clientId, name, url }),
       });
       if (response.ok) {
         const project = await response.json();
         setProjects((prev) => [...prev, { ...project, client_name: client.name }]);
         setShowProjectForm(false);
+      } else {
+        const data = await response.json().catch(() => ({}));
+        alert(data.error || 'Failed to create project');
       }
     } catch (err) {
       console.error('Error creating project:', err);
@@ -159,7 +152,7 @@ export default function ClientCard({
                         type="text"
                         value={editUrl}
                         onChange={(e) => setEditUrl(e.target.value)}
-                        placeholder="URLs (comma-separated)"
+                        placeholder="URLs (comma-separated, *.example.com for subdomains)"
                         className="flex-[2] min-w-[14rem] px-2 py-1 border border-gray-300 rounded text-sm"
                       />
                     </div>

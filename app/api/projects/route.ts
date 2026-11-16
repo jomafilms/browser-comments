@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createProject, getProjectsByClientId, resolveToken, getClients, getProjectById } from '@/lib/db';
 import { isAdmin, requireAdmin } from '@/lib/auth';
+import { normalizeUrlList } from '@/lib/origin-match';
 
 // GET - List projects for a client
 export async function GET(request: NextRequest) {
@@ -65,7 +66,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'clientId, name, and url are required' }, { status: 400 });
     }
 
-    const project = await createProject(clientId, name, url);
+    const normalized = normalizeUrlList(String(url));
+    if ('error' in normalized) {
+      return NextResponse.json({ error: normalized.error }, { status: 400 });
+    }
+
+    const project = await createProject(clientId, name, normalized.url);
     return NextResponse.json(project, { status: 201 });
   } catch (error) {
     console.error('Error creating project:', error);

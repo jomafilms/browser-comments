@@ -1,7 +1,7 @@
 # browser-comments — Current Status
 
-**Last Updated:** 2026-09-28
-**Last Commit:** `35ff259` digest fully verified end to end (this wrap's ticket-identity commit sits on top)
+**Last Updated:** 2026-11-15
+**Last Commit:** `41ace5f` status: close the joma-v2 follow-up (this wrap's wildcard-origins commit sits on top)
 **Branch:** main
 **Launch:** launched (production: https://dev-tix.vercel.app — Annie's private instance; public docs use `your-instance.vercel.app`)  <!-- The /migrate skill reads this to gate prod DB migrations. -->
 
@@ -10,6 +10,16 @@
 ---
 
 ## What Was Last Done
+
+- **wildcard-origins lane** — 2026-11-15. Annie: *"does it work to add a wildcard to the allowed url list in the widget? like \*.jomapreview.com"* — it didn't (the `*` was matched as literal text), and she has a project with subdomains that needs it.
+  - **New `lib/origin-match.ts` owns the allowed-URL entry format** — matching, save-time normalization/validation, specificity ranking. `getProjectByOrigin` now delegates to `bestOriginMatch`.
+  - **`*.example.com`** matches any subdomain at any depth, **not the apex** (list it separately). **Scheme is ignored** (like exact entries — the save path prefixes `https://` on everything, so honoring it would make wildcards https-only; Annie's entry was stored as `https://*.jomapreview.com`, which is correct). Optional port (`:443`/`:80` treated as the defaults). Path part ignored. IDN suffixes compared in punycode. Matching uses the parsed hostname's suffix, never a raw string prefix, so `evil-example.com`, `example.com.evil.io` and userinfo/backslash tricks don't match.
+  - **Most specific project wins:** exact/path entry > longer wildcard > shorter wildcard; ties go to the lowest project id (`ORDER BY id`). Before, it was first-row-wins on an unordered SELECT, which wildcards would have made genuinely ambiguous.
+  - **Save-time validation (POST + PATCH `/api/projects`)** rejects malformed wildcards (`*example.com`, `example.*`, `*.*.x`) and over-broad ones (`*.com`; `*.localhost` allowed) with a 400. Entries without `*` can never be rejected (Rule 3). Normalization was duplicated (ClientCard + PATCH, slightly different) → one `normalizeUrlList`; ClientCard now sends raw input and shows the server's error.
+  - **Capture page** iframe/comment url used the raw comma-joined `project.url` (already broken for multi-URL lists) → `firstLoadableUrl` (first non-wildcard entry).
+  - **Verified:** `npx tsx scripts/test-origin-match.ts` (49 assertions: old behaviour, wildcard edge cases, specificity, validation) + `tsc` clean. Not exercised against a live widget on a real subdomain yet.
+  - `/check`: business rules **PASS** (Rule 2 — wildcards only choose among the widget-key's own client's projects; Rule 3 — additive). `/security-review` → **no findings**. `/code-review` → 8 findings, 6 fixed (specificity, save validation, breadth guard, capture page, default ports, IDN) + DRY normalization folded in; skipped per-request re-parsing (negligible).
+  - **Known, not addressed:** a wildcard on a broad shared host the admin chooses (e.g. `*.vercel.app`) would accept feedback from any site there carrying the public widget key — admin's own config choice; the two-label guard only stops TLD-wide entries.
 
 - **ticket-identity lane** — 2026-09-28. Annie: *"users seeing the ticket number in their UI as 114 ... but the agents seeing the db ticket number as something different eg 116 ... can we get these coordinated permanently?"* **Root cause:** a ticket carried three numbers and two were visible to callers — `ref` counted per **project** (what humans read), `display_number` counted per **client** (what agents read). On any client with 2+ projects they drift by the count of the other projects' tickets. On joma that was **+2** (`JOMA-114` vs `116`), small enough to read as a typo; on Adobe AM2M it was **596 vs 269**. Verified against live Neon before changing anything: **all 1,230 tickets have a project and a `project_number`, so `ref` is always available** and the legacy fallback was pure ambiguity.
   - **`ref` is now the ONE ticket identity.** `display_number` is gone from every API row, webhook payload, CLI and MCP output. `uuid` is the machine handle; `comments.id` stays an internal row handle (in raw `/api/comments` rows because the dashboard needs it, absent from webhooks, stripped by CLI/MCP).
