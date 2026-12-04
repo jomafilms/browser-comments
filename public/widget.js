@@ -712,8 +712,8 @@
 
   // widget-src/capture.js
   var H2C_LOCAL_URL = API_BASE + "/vendor/html2canvas-pro.min.js";
-  var H2C_CDN_URL = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.6.4/dist/html2canvas-pro.min.js";
-  var H2C_CDN_SRI = "sha256-oixkvWBChchryNMpF7wFLdMHrmGWLtbEmtevTjYjYv0=";
+  var H2C_CDN_URL = "https://cdn.jsdelivr.net/npm/html2canvas-pro@2.6.4/dist/html2canvas-pro.min.js";
+  var H2C_CDN_SRI = "sha256-SW63Sj/G9gNJ5zPMZq02nEgX4aTW+mV3j4K9+hA5PME=";
   function loadScript(src, integrity) {
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
@@ -802,6 +802,7 @@
     const timeoutPromise = new Promise((_, reject) => {
       setTimeout(() => reject(new Error("Screenshot capture timed out")), CAPTURE_TIMEOUT_MS);
     });
+    const { scrollX, scrollY } = window;
     try {
       const captureCanvas = await Promise.race([
         html2canvas(document.body, {
@@ -813,8 +814,8 @@
           imageTimeout: 2e3,
           // fail fast on slow images; default 15s blocks capture
           backgroundColor: "#ffffff",
-          x: window.scrollX,
-          y: window.scrollY,
+          x: scrollX,
+          y: scrollY,
           width: window.innerWidth,
           height: window.innerHeight,
           windowWidth: window.innerWidth,
@@ -827,6 +828,8 @@
           // above are what show in the screenshot.
           ignoreElements: (el) => isMedia(el) || isBelowViewport(el),
           onclone: (clonedDoc) => {
+            clonedDoc.documentElement.style.setProperty("scroll-behavior", "auto", "important");
+            clonedDoc.defaultView?.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
             const fontStyle = clonedDoc.createElement("style");
             fontStyle.textContent = "* { font-display: block !important; }";
             clonedDoc.head.appendChild(fontStyle);

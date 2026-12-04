@@ -1,6 +1,6 @@
 # browser-comments — Current Status
 
-**Last Updated:** 2026-11-15
+**Last Updated:** 2026-12-03
 **Last Commit:** `41ace5f` status: close the joma-v2 follow-up (this wrap's wildcard-origins commit sits on top)
 **Branch:** main
 **Launch:** launched (production: https://dev-tix.vercel.app — Annie's private instance; public docs use `your-instance.vercel.app`)  <!-- The /migrate skill reads this to gate prod DB migrations. -->
@@ -11,12 +11,17 @@
 
 ## What Was Last Done
 
+- **capture-shadow-scroll** — 2026-12-03. Two screenshot-correctness bugs, both only when the page is scrolled:
+  - **Gray tint** (LWF `/resources`): html2canvas-pro ≤2.3.x mis-draws `box-shadow` when scrolled — the shadowed box fills with the shadow colour, so white `shadow-lg` cards come out gray on any site. **Upgraded the vendored lib 1.6.4 → 2.6.4** (fixed from 2.4.4; 2.6.6 skipped as only 3 days old). npm tarball and jsdelivr bytes identical; SHA-256 + CDN SRI updated in `public/vendor/README.md` and `widget-src/capture.js`. Speed about the same (LWF scrolled 130 → 86ms, iknowcatherine ~+25ms).
+  - **Wrong region** (iknowcatherine home; Annie: had to scroll ~a page down to capture what she wanted): the site has `scroll-behavior: smooth`, so html2canvas's own scroll of the cloned document *animates* and the clone is still at y=0 when rendering starts. 1.6.4 then shot the top of the page; 2.6.4 shot the right region but drew the fixed header/cookie banner as if unscrolled. `onclone` now forces `scroll-behavior: auto` and re-scrolls the clone instantly — verified clone scrollY 0 → 800 and correct output with both versions on iknowcatherine.vercel.app. `ikc.jomapreview.com` is password-protected (401), so not tested there directly.
+  - **Known, not fixed:** on iknowcatherine the festival-laurel logos render as solid dark boxes — same in 1.6.4, so pre-existing; probably CSS `mask-image`, which html2canvas doesn't support.
+
 - **capture-viewport-only** — 2026-12-03. Annie: *"is there any way to only capture the viewport and not entire page? … if a super long page it takes a long time."* html2canvas clones + parses the whole document and only crops at the end. `widget-src/capture.js` now skips (via `ignoreElements`) every element that starts more than 200px below the viewport — never in the shot, and removing content *below* can't shift content above. Measured (Chromium, pixel-diffed vs the old capture):
   - LWF `/resources` (10.5k px): **229 → 68ms** at top (783 → 93 cloned elements), **227 → 96ms** scrolled; **0.00% pixel diff**.
   - iknowcatherine (10k px): 244 → 120ms at top, 223 → 139ms mid-page; diffs only in an animated bottom strip that differs run-to-run anyway.
   - Built `public/widget.js` exercised end to end on LWF `/resources` (injected with a dummy key, nothing submitted): real captures at y=0 and y=3000, correct region.
   - **Tried and rejected:** blanking `<img>`s *above* the viewport — no extra speed and ~5% pixel change. Content above can't be dropped (it would shift the shot).
-  - **Known, not fixed (pre-existing):** on LWF `/resources` the screenshot renders the main content column with a gray tint that isn't on the real page — identical before this change.
+  - ~~Known, not fixed: gray tint on LWF `/resources`~~ → fixed in **capture-shadow-scroll** above.
   - Earlier this thread (2026-11-24, not separately recorded): `ikc.jomapreview.com` capture in Chrome measured ~0.3s warm; Annie's slowness there was Safari-specific. Its background is a tiled SVG `feTurbulence` noise filter, a likely Safari hot spot — unconfirmed.
 
 - **capture-media-perf + digest sender name** — 2026-11-16. Annie: capture on `ikc.jomapreview.com` (migration of iknowcatherine.vercel.app) is "super slow… there is a video on that page that it should skip"; and give the digest's from-address a name so she doesn't delete it as no-reply mail.

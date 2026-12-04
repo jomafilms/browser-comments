@@ -5,12 +5,12 @@ import { API_BASE } from './env.js';
 // CDN fallback for older self-hosted instances that updated widget.js
 // without adding public/vendor/
 const H2C_LOCAL_URL = API_BASE + '/vendor/html2canvas-pro.min.js';
-const H2C_CDN_URL = 'https://cdn.jsdelivr.net/npm/html2canvas-pro@1.6.4/dist/html2canvas-pro.min.js';
+const H2C_CDN_URL = 'https://cdn.jsdelivr.net/npm/html2canvas-pro@2.6.4/dist/html2canvas-pro.min.js';
 // SRI pins the CDN copy to the exact bytes vendored in public/vendor/
 // (see public/vendor/README.md — keep all three in sync on version bumps).
 // The local same-origin copy is deliberately NOT pinned so self-hosters can
 // update it without rebuilding widget.js.
-const H2C_CDN_SRI = 'sha256-oixkvWBChchryNMpF7wFLdMHrmGWLtbEmtevTjYjYv0=';
+const H2C_CDN_SRI = 'sha256-SW63Sj/G9gNJ5zPMZq02nEgX4aTW+mV3j4K9+hA5PME=';
 
 function loadScript(src, integrity) {
   return new Promise((resolve, reject) => {
@@ -127,6 +127,7 @@ async function captureScreenshot() {
     setTimeout(() => reject(new Error('Screenshot capture timed out')), CAPTURE_TIMEOUT_MS);
   });
 
+  const { scrollX, scrollY } = window;
   try {
     const captureCanvas = await Promise.race([
       html2canvas(document.body, {
@@ -136,8 +137,8 @@ async function captureScreenshot() {
         logging: false,
         imageTimeout: 2000, // fail fast on slow images; default 15s blocks capture
         backgroundColor: '#ffffff',
-        x: window.scrollX,
-        y: window.scrollY,
+        x: scrollX,
+        y: scrollY,
         width: window.innerWidth,
         height: window.innerHeight,
         windowWidth: window.innerWidth,
@@ -150,6 +151,15 @@ async function captureScreenshot() {
         // above are what show in the screenshot.
         ignoreElements: (el) => isMedia(el) || isBelowViewport(el),
         onclone: (clonedDoc) => {
+          // Correctness: html2canvas scrolls the clone to the page's scroll
+          // position, but on sites with `scroll-behavior: smooth` that scroll
+          // animates and the clone is still at the top when rendering starts —
+          // 1.x then screenshots the top of the page, 2.x draws fixed headers/
+          // banners in the wrong place. Re-scroll instantly (onclone is
+          // awaited before rendering).
+          clonedDoc.documentElement.style.setProperty('scroll-behavior', 'auto', 'important');
+          clonedDoc.defaultView?.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+
           const fontStyle = clonedDoc.createElement('style');
           fontStyle.textContent = '* { font-display: block !important; }';
           clonedDoc.head.appendChild(fontStyle);
