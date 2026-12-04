@@ -11,6 +11,14 @@
 
 ## What Was Last Done
 
+- **capture-viewport-only** — 2026-12-03. Annie: *"is there any way to only capture the viewport and not entire page? … if a super long page it takes a long time."* html2canvas clones + parses the whole document and only crops at the end. `widget-src/capture.js` now skips (via `ignoreElements`) every element that starts more than 200px below the viewport — never in the shot, and removing content *below* can't shift content above. Measured (Chromium, pixel-diffed vs the old capture):
+  - LWF `/resources` (10.5k px): **229 → 68ms** at top (783 → 93 cloned elements), **227 → 96ms** scrolled; **0.00% pixel diff**.
+  - iknowcatherine (10k px): 244 → 120ms at top, 223 → 139ms mid-page; diffs only in an animated bottom strip that differs run-to-run anyway.
+  - Built `public/widget.js` exercised end to end on LWF `/resources` (injected with a dummy key, nothing submitted): real captures at y=0 and y=3000, correct region.
+  - **Tried and rejected:** blanking `<img>`s *above* the viewport — no extra speed and ~5% pixel change. Content above can't be dropped (it would shift the shot).
+  - **Known, not fixed (pre-existing):** on LWF `/resources` the screenshot renders the main content column with a gray tint that isn't on the real page — identical before this change.
+  - Earlier this thread (2026-11-24, not separately recorded): `ikc.jomapreview.com` capture in Chrome measured ~0.3s warm; Annie's slowness there was Safari-specific. Its background is a tiled SVG `feTurbulence` noise filter, a likely Safari hot spot — unconfirmed.
+
 - **capture-media-perf + digest sender name** — 2026-11-16. Annie: capture on `ikc.jomapreview.com` (migration of iknowcatherine.vercel.app) is "super slow… there is a video on that page that it should skip"; and give the digest's from-address a name so she doesn't delete it as no-reply mail.
   - **Root cause:** the page's video is a **Vimeo background `<iframe>`**, not a `<video>`. The widget already hid iframes/videos in the source DOM, but html2canvas still **cloned** them, so its clone document re-loaded the Vimeo player and waited on it. Fix: `ignoreElements` for `IFRAME`/`VIDEO` in `widget-src/capture.js` (placeholders still render). Measured on iknowcatherine.vercel.app in Chromium: **~430–580ms → ~250ms**. Annie's captures were in **Safari** (slower html2canvas engine), so the real-world gain should be larger — not measured there; `ikc.jomapreview.com` is password-gated (401) so it couldn't be profiled directly.
   - **Digest sender:** prod `EMAIL_FROM` changed `noreply@joma.film` → `Browser Comments <noreply@joma.film>` (env only — `lib/email.ts` already passes it through verbatim). Applies to **all** emails from this instance, not just the owner digest. Took effect via the git-push deploy (not `vercel redeploy`, which reuses the old env snapshot).

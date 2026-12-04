@@ -788,6 +788,13 @@
       });
     };
   }
+  var BELOW_VIEWPORT_MARGIN_PX = 200;
+  var isMedia = (el) => el.tagName === "IFRAME" || el.tagName === "VIDEO";
+  function isBelowViewport(el) {
+    if (!el.getBoundingClientRect) return false;
+    if (el.getBoundingClientRect().top <= window.innerHeight + BELOW_VIEWPORT_MARGIN_PX) return false;
+    return window.getComputedStyle(el).position !== "fixed";
+  }
   async function captureScreenshot() {
     const html2canvas = await loadHtml2Canvas();
     const restoreMedia = swapMediaForPlaceholders();
@@ -818,7 +825,7 @@
           // player and waits on them (measured ~2x slower on a page with one
           // Vimeo iframe in Chrome; worse in Safari). The placeholders inserted
           // above are what show in the screenshot.
-          ignoreElements: (el) => el.tagName === "IFRAME" || el.tagName === "VIDEO",
+          ignoreElements: (el) => isMedia(el) || isBelowViewport(el),
           onclone: (clonedDoc) => {
             const fontStyle = clonedDoc.createElement("style");
             fontStyle.textContent = "* { font-display: block !important; }";
